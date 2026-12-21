@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.local.phomemo-ipp</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <!-- Replace YOUR_USER (and repo path if different) with the absolute path to your .venv Python interpreter -->
+        <string>/Users/YOUR_USER/Developer/phomemo-ipp-daemon/.venv/bin/python</string>
+        <string>-m</string>
+        <string>src.main</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <!-- Replace YOUR_USER with the absolute path to your cloned repository -->
+    <key>WorkingDirectory</key>
+    <string>/Users/YOUR_USER/Developer/phomemo-ipp-daemon</string>
+
+    <!-- Replace YOUR_USER with your macOS username for log output -->
+    <key>StandardOutPath</key>
+    <string>/Users/YOUR_USER/Library/Logs/phomemo-ipp.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/Users/YOUR_USER/Library/Logs/phomemo-ipp.log</string>
+</dict>
+</plist>

@@ -1,0 +1,14 @@
+printer:
+  ip: "192.168.1.100"    # Replace with your Phomemo PM-344 local IP address
+  port: 9100             # Raw TSPL TCP port
+  timeout: 5             # Socket connect/send timeout in seconds
+  dpi: 300               # Print head resolution (PM-344 is 300 DPI)
+  label_size: [4.0, 6.0] # inches [width, height]
+  gap: [0.12, 0.0]       # inches [gap size, gap offset]
+
+daemon:
+  port: 8631             # Local IPP server port
+  host: "0.0.0.0"        # Use "127.0.0.1" to restrict access to this machine only
+  dither_mode: "floyd-steinberg" # "floyd-steinberg" (photos/gradients) or "threshold" (crisp text/barcodes)
+  log_level: "INFO"      # DEBUG, INFO, WARNING, ERROR
+  enable_notifications: true     # macOS native notifications on print errors
