@@ -1,6 +1,8 @@
 import logging
 import platform
+import struct
 import subprocess
+from typing import Optional
 from ippserver.behaviour import StatelessPrinter
 from ippserver.constants import StatusCodeEnum, JobStateEnum, SectionEnum, TagEnum
 from ippserver.request import IppRequest
@@ -35,6 +37,10 @@ OP_GET_PRINTER_ATTRIBUTES = 0x000b
 # CUPS Extension Operation ID Constants
 OP_CUPS_GET_DEFAULT = 0x4001
 OP_CUPS_LIST_ALL_PRINTERS = 0x4002
+
+# Supported copy range (RFC 2911 copies-supported)
+MIN_COPIES = 1
+MAX_COPIES = 99
 
 class PhomemoPrinterBehaviour(StatelessPrinter):
     """
@@ -136,6 +142,49 @@ class PhomemoPrinterBehaviour(StatelessPrinter):
         except Exception:
             return 1
 
+    def _extract_copies_from_request(self, req) -> Optional[int]:
+        """
+        Extracts the IPP Job Template 'copies' attribute from a request, if present.
+        """
+        if req is None:
+            return None
+        try:
+            copies_bytes = req.only(
+                SectionEnum.job,
+                b'copies',
+                TagEnum.integer
+            )
+            if copies_bytes is not None:
+                return Integer.from_bytes(copies_bytes).integer
+        except Exception:
+            return None
+        return None
+
+    def _get_copies(self, ipp_request) -> int:
+        """
+        Resolves the requested copy count across both Print-Job and
+        Create-Job + Send-Document flows. Defaults to 1 if omitted or
+        unparseable, and clamps to [MIN_COPIES, MAX_COPIES].
+        """
+        copies = self._extract_copies_from_request(ipp_request)
+
+        if copies is None and ipp_request.opid_or_status == OP_SEND_DOCUMENT:
+            job_id = self._get_job_id_from_req(ipp_request)
+            cached_job = self.active_jobs.get(job_id)
+            if cached_job:
+                copies = self._extract_copies_from_request(cached_job.get('attributes'))
+
+        if copies is None:
+            return MIN_COPIES
+
+        clamped = max(MIN_COPIES, min(MAX_COPIES, copies))
+        if clamped != copies:
+            logging.warning(
+                f"Requested copies ({copies}) outside supported range "
+                f"[{MIN_COPIES}, {MAX_COPIES}]; clamped to {clamped}."
+            )
+        return clamped
+
     def handle_postscript(self, ipp_request, postscript_file):
         """
         Processes the incoming document bytes by converting them to TSPL and sending to the printer.
@@ -168,7 +217,8 @@ class PhomemoPrinterBehaviour(StatelessPrinter):
         except Exception:
             pass
 
-        logging.info(f"Document format detected/requested: {format_mime}")
+        copies = self._get_copies(ipp_request)
+        logging.info(f"Document format detected/requested: {format_mime} (copies={copies})")
 
         try:
             # 1. Parse and rasterize the document into TSPL commands
@@ -176,7 +226,8 @@ class PhomemoPrinterBehaviour(StatelessPrinter):
                 payload_bytes, 
                 format_mime, 
                 self.config.printer,
-                self.config.daemon.dither_mode
+                self.config.daemon.dither_mode,
+                copies=copies,
             )
             # 2. Connect to printer and stream bytes
             send_to_printer(tspl_payload, self.config.printer)
@@ -204,9 +255,19 @@ class PhomemoPrinterBehaviour(StatelessPrinter):
         attr[(SectionEnum.printer, b'document-format-supported', TagEnum.mime_media_type)] = formats
         attr[(SectionEnum.printer, b'document-format-default', TagEnum.mime_media_type)] = [b'application/pdf']
         
-        # Expose supported media sizes
+        # Advertise native multi-copy support (RFC 2911)
+        attr[(SectionEnum.printer, b'copies-default', TagEnum.integer)] = [Integer(MIN_COPIES).bytes()]
+        attr[(SectionEnum.printer, b'copies-supported', TagEnum.range_of_integer)] = [
+            struct.pack(">ii", MIN_COPIES, MAX_COPIES)
+        ]
+
+        # Expose supported media sizes and zero hardware margins (hundredths of a mm)
         attr[(SectionEnum.printer, b'media-supported', TagEnum.keyword)] = [b'oe_4x6_4x6in', b'custom_min_4x6in']
         attr[(SectionEnum.printer, b'media-default', TagEnum.keyword)] = [b'oe_4x6_4x6in']
+        attr[(SectionEnum.printer, b'media-bottom-margin-supported', TagEnum.integer)] = [Integer(0).bytes()]
+        attr[(SectionEnum.printer, b'media-left-margin-supported', TagEnum.integer)] = [Integer(0).bytes()]
+        attr[(SectionEnum.printer, b'media-right-margin-supported', TagEnum.integer)] = [Integer(0).bytes()]
+        attr[(SectionEnum.printer, b'media-top-margin-supported', TagEnum.integer)] = [Integer(0).bytes()]
         
         # Color supported (monochrome only)
         attr[(SectionEnum.printer, b'color-supported', TagEnum.boolean)] = [Boolean(False).bytes()]

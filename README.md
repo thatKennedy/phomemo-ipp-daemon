@@ -12,7 +12,8 @@ Print directly from the native macOS print dialog (`Cmd+P` in Chrome, Preview, S
 
 ## Features
 
-- **Driverless AirPrint / IPP Everywhere**: Advertises the printer via Bonjour/mDNS (`_ipp._tcp.local.`) and handles standard IPP 1.1 operations (`Get-Printer-Attributes`, `Print-Job`, `Create-Job`, `Send-Document`).
+- **Driverless AirPrint / IPP Everywhere**: Advertises the printer via Bonjour/mDNS (`_ipp._tcp.local.`) and handles standard IPP 1.1 operations (`Get-Printer-Attributes`, `Print-Job`, `Create-Job`, `Send-Document`) with borderless 4"x6" media margins (`0 0 288 432`) to prevent edge clipping.
+- **Native Multi-Copy Printing**: Supports IPP `copies` (`1..99`) from `lp -n <copies>` and macOS `Cmd+P` across both `Print-Job` and `Create-Job` + `Send-Document` flows—using hardware repeat (`PRINT 1,<copies>`) for single-page labels and collated output (`P1, P2, P1, P2`) for multi-page PDFs.
 - **Multi-format & Multi-page Support**: Accepts `application/pdf`, `image/png`, and `image/jpeg`, rasterizing multi-page PDFs into sequential TSPL labels.
 - **Aspect-Ratio Preserving Scaling**: Automatically scales and centers incoming pages onto a white label canvas to prevent distortion or clipping.
 - **Configurable Monochrome Processing**: Switch between **Floyd-Steinberg dithering** (for images/gradients) and **binary thresholding** (for razor-sharp shipping barcodes and text).
